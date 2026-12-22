@@ -4,7 +4,7 @@
 
 groups:
 
-- name: EmbeddedExporter
+- name: Clickhouse
 
   rules:
 
@@ -214,3 +214,47 @@ groups:
       annotations:
         summary: ClickHouse replica lag (instance {{ $labels.instance }})
         description: "ClickHouse replica has pending inserts\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+- name: ClickhouseAdditional
+
+  rules:
+
+    # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+    # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+    # Replace job="clickhouse" with the actual job name in your Prometheus configuration.
+    - alert: ClickhouseNodeFlapping
+      expr: 'changes(up{job="clickhouse"}[10m]) >= 4'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "ClickHouse node flapping (instance {{ $labels.instance }})"
+        description: "ClickHouse node on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 100 is a rough default; part count scales with your insert frequency and batch size — adjust based on your workload.
+    - alert: ClickhouseTooManyPartsPerPartition
+      expr: 'ClickHouseAsyncMetrics_MaxPartCountForPartition > 100'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "ClickHouse too many parts per partition (instance {{ $labels.instance }})"
+        description: "The number of data parts per partition on {{ $labels.instance }} is high, an early warning sign of merge pressure before ClickHouse starts rejecting or delaying INSERTs.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: ClickhouseReadonlyReplica
+      expr: 'ClickHouseMetrics_ReadonlyReplica > 0'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "ClickHouse readonly replica (instance {{ $labels.instance }})"
+        description: "A Replicated table on {{ $labels.instance }} is stuck in readonly mode, usually after losing its ZooKeeper session or starting up without ZooKeeper available.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: ClickhouseReplicatedDataLoss
+      expr: 'increase(ClickHouseProfileEvents_ReplicatedDataLoss[1m]) > 0'
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "ClickHouse replicated data loss (instance {{ $labels.instance }})"
+        description: "A wanted data part does not exist on any replica, including offline ones, indicating actual data loss on {{ $labels.instance }}.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

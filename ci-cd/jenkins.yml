@@ -68,3 +68,12 @@ groups:
       annotations:
         summary: Jenkins last build failed (instance {{ $labels.instance }})
         description: "Last build failed: {{$labels.jenkins_job}}. Failed build for job `{{$labels.jenkins_job}}` on {{$labels.instance}}/{{$labels.env}} ({{$labels.region}})\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: JenkinsNoNodeOnline
+      expr: 'jenkins_node_online_value == 0'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Jenkins no node online (instance {{ $labels.instance }})"
+        description: "No Jenkins nodes are online: `{{$labels.instance}}` in realm {{$labels.realm}}/{{$labels.env}} ({{$labels.region}})\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

@@ -54,7 +54,7 @@ groups:
         summary: Cassandra node down (instance {{ $labels.instance }})
         description: "Cassandra node down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraCommitlogPendingTasks(criteo)
+    - alert: CassandraCommitlogPendingTasksCriteo
       expr: 'cassandra_stats{name="org:apache:cassandra:metrics:commitlog:pendingtasks:value"} > 15'
       for: 2m
       labels:
@@ -63,7 +63,7 @@ groups:
         summary: Cassandra commitlog pending tasks (Criteo) (instance {{ $labels.instance }})
         description: "Unexpected number of Cassandra commitlog pending tasks\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraCompactionExecutorBlockedTasks(criteo)
+    - alert: CassandraCompactionExecutorBlockedTasksCriteo
       expr: 'cassandra_stats{name="org:apache:cassandra:metrics:threadpools:internal:compactionexecutor:currentlyblockedtasks:count"} > 0'
       for: 2m
       labels:
@@ -72,7 +72,7 @@ groups:
         summary: Cassandra compaction executor blocked tasks (Criteo) (instance {{ $labels.instance }})
         description: "Some Cassandra compaction executor tasks are blocked\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraFlushWriterBlockedTasks(criteo)
+    - alert: CassandraFlushWriterBlockedTasksCriteo
       expr: 'cassandra_stats{name="org:apache:cassandra:metrics:threadpools:internal:memtableflushwriter:currentlyblockedtasks:count"} > 0'
       for: 2m
       labels:
@@ -99,7 +99,7 @@ groups:
         summary: Cassandra repair blocked tasks (instance {{ $labels.instance }})
         description: "Some Cassandra repair tasks are blocked\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraConnectionTimeoutsTotal(criteo)
+    - alert: CassandraConnectionTimeoutsTotalCriteo
       expr: 'delta(cassandra_stats{name="org:apache:cassandra:metrics:connection:totaltimeouts:count"}[1m]) > 5'
       for: 2m
       labels:
@@ -108,7 +108,7 @@ groups:
         summary: Cassandra connection timeouts total (Criteo) (instance {{ $labels.instance }})
         description: "Some connection between nodes are ending in timeout\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraStorageExceptions(criteo)
+    - alert: CassandraStorageExceptionsCriteo
       expr: 'changes(cassandra_stats{name="org:apache:cassandra:metrics:storage:exceptions:count"}[1m]) > 1'
       for: 0m
       labels:
@@ -117,7 +117,7 @@ groups:
         summary: Cassandra storage exceptions (Criteo) (instance {{ $labels.instance }})
         description: "Something is going wrong with cassandra storage\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraTombstoneDump(criteo)
+    - alert: CassandraTombstoneDumpCriteo
       expr: 'cassandra_stats{name="org:apache:cassandra:metrics:table:tombstonescannedhistogram:99thpercentile"} > 1000'
       for: 0m
       labels:
@@ -126,7 +126,7 @@ groups:
         summary: Cassandra tombstone dump (Criteo) (instance {{ $labels.instance }})
         description: "Too much tombstones scanned in queries\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraClientRequestUnavailableWrite(criteo)
+    - alert: CassandraClientRequestUnavailableWriteCriteo
       expr: 'changes(cassandra_stats{name="org:apache:cassandra:metrics:clientrequest:write:unavailables:count"}[1m]) > 0'
       for: 0m
       labels:
@@ -135,7 +135,7 @@ groups:
         summary: Cassandra client request unavailable write (Criteo) (instance {{ $labels.instance }})
         description: "Write failures have occurred because too many nodes are unavailable\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraClientRequestUnavailableRead(criteo)
+    - alert: CassandraClientRequestUnavailableReadCriteo
       expr: 'changes(cassandra_stats{name="org:apache:cassandra:metrics:clientrequest:read:unavailables:count"}[1m]) > 0'
       for: 0m
       labels:
@@ -144,7 +144,7 @@ groups:
         summary: Cassandra client request unavailable read (Criteo) (instance {{ $labels.instance }})
         description: "Read failures have occurred because too many nodes are unavailable\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraClientRequestWriteFailure(criteo)
+    - alert: CassandraClientRequestWriteFailureCriteo
       expr: 'cassandra_stats{name="org:apache:cassandra:metrics:clientrequest:write:failures:oneminuterate"} > 0.05'
       for: 0m
       labels:
@@ -153,7 +153,7 @@ groups:
         summary: Cassandra client request write failure (Criteo) (instance {{ $labels.instance }})
         description: "A lot of write failures encountered. A write failure is a non-timeout exception encountered during a write request. Examine the reason map to find to the root cause. The most common cause for this type of error is when batch sizes are too large.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraClientRequestReadFailure(criteo)
+    - alert: CassandraClientRequestReadFailureCriteo
       expr: 'cassandra_stats{name="org:apache:cassandra:metrics:clientrequest:read:failures:oneminuterate"} > 0.05'
       for: 0m
       labels:
@@ -195,7 +195,7 @@ groups:
         summary: Cassandra many compaction tasks are pending (instance {{ $labels.instance }})
         description: "Many Cassandra compaction tasks are pending - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraCommitlogPendingTasks(instaclustr)
+    - alert: CassandraCommitlogPendingTasksInstaclustr
       expr: 'cassandra_commit_log_pending_tasks > 15'
       for: 2m
       labels:
@@ -204,7 +204,7 @@ groups:
         summary: Cassandra commitlog pending tasks (Instaclustr) (instance {{ $labels.instance }})
         description: "Cassandra commitlog pending tasks - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraCompactionExecutorBlockedTasks(instaclustr)
+    - alert: CassandraCompactionExecutorBlockedTasksInstaclustr
       expr: 'cassandra_thread_pool_blocked_tasks{pool="CompactionExecutor"} > 15'
       for: 2m
       labels:
@@ -213,7 +213,7 @@ groups:
         summary: Cassandra compaction executor blocked tasks (Instaclustr) (instance {{ $labels.instance }})
         description: "Some Cassandra compaction executor tasks are blocked - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraFlushWriterBlockedTasks(instaclustr)
+    - alert: CassandraFlushWriterBlockedTasksInstaclustr
       expr: 'cassandra_thread_pool_blocked_tasks{pool="MemtableFlushWriter"} > 15'
       for: 2m
       labels:
@@ -222,7 +222,7 @@ groups:
         summary: Cassandra flush writer blocked tasks (Instaclustr) (instance {{ $labels.instance }})
         description: "Some Cassandra flush writer tasks are blocked - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraConnectionTimeoutsTotal(instaclustr)
+    - alert: CassandraConnectionTimeoutsTotalInstaclustr
       expr: 'sum by (cassandra_cluster,instance) (rate(cassandra_client_request_timeouts_total[5m])) > 5'
       for: 2m
       labels:
@@ -231,7 +231,7 @@ groups:
         summary: Cassandra connection timeouts total (Instaclustr) (instance {{ $labels.instance }})
         description: "Some connection between nodes are ending in timeout - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraStorageExceptions(instaclustr)
+    - alert: CassandraStorageExceptionsInstaclustr
       expr: 'changes(cassandra_storage_exceptions_total[1m]) > 1'
       for: 0m
       labels:
@@ -240,7 +240,7 @@ groups:
         summary: Cassandra storage exceptions (Instaclustr) (instance {{ $labels.instance }})
         description: "Something is going wrong with cassandra storage - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraTombstoneDump(instaclustr)
+    - alert: CassandraTombstoneDumpInstaclustr
       expr: 'avg(cassandra_table_tombstones_scanned{quantile="0.99"}) by (instance,cassandra_cluster,keyspace) > 100'
       for: 2m
       labels:
@@ -249,7 +249,7 @@ groups:
         summary: Cassandra tombstone dump (Instaclustr) (instance {{ $labels.instance }})
         description: "Cassandra tombstone dump - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraClientRequestUnavailableWrite(instaclustr)
+    - alert: CassandraClientRequestUnavailableWriteInstaclustr
       expr: 'changes(cassandra_client_request_unavailable_exceptions_total{operation="write"}[1m]) > 0'
       for: 2m
       labels:
@@ -258,7 +258,7 @@ groups:
         summary: Cassandra client request unavailable write (Instaclustr) (instance {{ $labels.instance }})
         description: "Some Cassandra client requests are unavailable to write - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraClientRequestUnavailableRead(instaclustr)
+    - alert: CassandraClientRequestUnavailableReadInstaclustr
       expr: 'changes(cassandra_client_request_unavailable_exceptions_total{operation="read"}[1m]) > 0'
       for: 2m
       labels:
@@ -267,7 +267,7 @@ groups:
         summary: Cassandra client request unavailable read (Instaclustr) (instance {{ $labels.instance }})
         description: "Some Cassandra client requests are unavailable to read - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraClientRequestWriteFailure(instaclustr)
+    - alert: CassandraClientRequestWriteFailureInstaclustr
       expr: 'increase(cassandra_client_request_failures_total{operation="write"}[1m]) > 5'
       for: 2m
       labels:
@@ -276,7 +276,7 @@ groups:
         summary: Cassandra client request write failure (Instaclustr) (instance {{ $labels.instance }})
         description: "Write failures have occurred, ensure there are not too many unavailable nodes - {{ $labels.cassandra_cluster }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CassandraClientRequestReadFailure(instaclustr)
+    - alert: CassandraClientRequestReadFailureInstaclustr
       expr: 'increase(cassandra_client_request_failures_total{operation="read"}[1m]) > 5'
       for: 2m
       labels:

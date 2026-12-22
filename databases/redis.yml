@@ -90,3 +90,62 @@ groups:
     annotations:
       summary: Redis rejected connections (instance {{ $labels.instance }})
       description: "Some connections to Redis has been rejected\n  VALUE = {{ $value }}\n  LABELS: {{ $labels }}"
+  # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+  # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+  - alert: RedisFlapping
+    expr: 'changes(redis_up[10m]) >= 4'
+    for: 0m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Redis flapping (instance {{ $labels.instance }})"
+      description: "Redis on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RedisClusterStateNotOk
+    expr: 'redis_cluster_state == 0'
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Redis cluster state not ok (instance {{ $labels.instance }})"
+      description: "The Redis Cluster reports a non-ok state, meaning it is unable to serve queries, typically because hash slots are unassigned or too many nodes are down.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RedisMasterLinkDown
+    expr: 'redis_master_link_up == 0'
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Redis master link down (instance {{ $labels.instance }})"
+      description: "Redis replica {{ $labels.instance }} has lost its connection to master {{ $labels.master_host }}:{{ $labels.master_port }} and is no longer receiving updates.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RedisClusterSlotFail
+    expr: 'redis_cluster_slots_fail > 0'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Redis cluster slot fail (instance {{ $labels.instance }})"
+      description: "Some hash slots of the Redis Cluster are marked as FAIL, meaning part of the keyspace is unreachable and requires manual intervention or a failover.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # The exporter must be started with --include-system-metrics flag or REDIS_EXPORTER_INCL_SYSTEM_METRICS=true environment variable.
+  - alert: RedisOutOfSystemMemory
+    expr: 'redis_memory_used_bytes / redis_total_system_memory_bytes * 100 > 90 and redis_total_system_memory_bytes > 0'
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Redis out of system memory (instance {{ $labels.instance }})"
+      description: "Redis is running out of system memory (> 90%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RedisOutOfConfiguredMaxmemory
+    expr: 'redis_memory_used_bytes / redis_memory_max_bytes * 100 > 90 and on(instance) redis_memory_max_bytes > 0'
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Redis out of configured maxmemory (instance {{ $labels.instance }})"
+      description: "Redis is running out of configured maxmemory (> 90%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RedisClusterSlotPfail
+    expr: 'redis_cluster_slots_pfail > 0'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Redis cluster slot pfail (instance {{ $labels.instance }})"
+      description: "Some hash slots of the Redis Cluster are tentatively marked as PFAIL (possibly failing), an early warning sign of node problems before they escalate to a hard FAIL state.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

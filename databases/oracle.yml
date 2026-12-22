@@ -19,7 +19,7 @@ groups:
         description: "Oracle Database instance is down on {{ $labels.instance }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     # Threshold is workload-dependent. Adjust 85% to suit your environment.
-    - alert: OracleDbSessionsReachingLimit(>85%)
+    - alert: OracleDbSessionsReachingLimit85
       expr: 'oracledb_resource_current_utilization{resource_name="sessions"} / oracledb_resource_limit_value{resource_name="sessions"} * 100 > 85 and oracledb_resource_limit_value{resource_name="sessions"} > 0'
       for: 5m
       labels:
@@ -29,7 +29,7 @@ groups:
         description: "Oracle Database session utilization is above 85% on {{ $labels.instance }} (current value: {{ $value }}%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     # Threshold is workload-dependent. Adjust 85% to suit your environment.
-    - alert: OracleDbProcessesReachingLimit(>85%)
+    - alert: OracleDbProcessesReachingLimit85
       expr: 'oracledb_resource_current_utilization{resource_name="processes"} / oracledb_resource_limit_value{resource_name="processes"} * 100 > 85 and oracledb_resource_limit_value{resource_name="processes"} > 0'
       for: 5m
       labels:
@@ -38,7 +38,7 @@ groups:
         summary: Oracle DB processes reaching limit (> 85%) (instance {{ $labels.instance }})
         description: "Oracle Database process utilization is above 85% on {{ $labels.instance }} (current value: {{ $value }}%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: OracleDbTablespaceReachingCapacity(>85%)
+    - alert: OracleDbTablespaceReachingCapacity85
       expr: 'oracledb_tablespace_used_percent > 85'
       for: 5m
       labels:
@@ -47,7 +47,7 @@ groups:
         summary: Oracle DB tablespace reaching capacity (> 85%) (instance {{ $labels.instance }})
         description: "Oracle Database tablespace {{ $labels.tablespace }} is above 85% usage on {{ $labels.instance }} (current value: {{ $value }}%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: OracleDbTablespaceFull(>95%)
+    - alert: OracleDbTablespaceFull95
       expr: 'oracledb_tablespace_used_percent > 95'
       for: 5m
       labels:
@@ -77,7 +77,7 @@ groups:
         description: "Oracle Database on {{ $labels.instance }} has too many active user sessions (current value: {{ $value }})\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     # The metric from v$waitclassmetric is already a normalized rate (centiseconds per second). Threshold 300 means 3 seconds of I/O wait per second of wall time.
-    - alert: OracleDbHighWaitTime(userI/o)
+    - alert: OracleDbHighWaitTimeUserIo
       expr: 'oracledb_wait_time_user_io > 300'
       for: 5m
       labels:
@@ -85,3 +85,14 @@ groups:
       annotations:
         summary: Oracle DB high wait time (user I/O) (instance {{ $labels.instance }})
         description: "Oracle Database on {{ $labels.instance }} is experiencing high user I/O wait time\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+    # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+    - alert: OracleDbFlapping
+      expr: 'changes(oracledb_up[10m]) >= 4'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Oracle DB flapping (instance {{ $labels.instance }})"
+        description: "Oracle DB on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

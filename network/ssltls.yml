@@ -33,7 +33,7 @@ groups:
         summary: SSL certificate revoked (instance {{ $labels.instance }})
         description: "SSL certificate revoked {{ $labels.instance }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: SslCertificateExpiry(<7Days)
+    - alert: SslCertificateExpiry7Days
       expr: 'ssl_verified_cert_not_after{chain_no="0"} - time() < 86400 * 7'
       for: 0m
       labels:

@@ -71,7 +71,7 @@ groups:
         summary: HAProxy server connection errors (instance {{ $labels.instance }})
         description: "Too many connection errors to {{ $labels.proxy }} (> 100 req/s). Request throughput may be too high.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyBackendMaxActiveSession>80%
+    - alert: HaproxyBackendMaxActiveSession80
       expr: '(haproxy_backend_current_sessions / haproxy_backend_limit_sessions * 100) > 80 and haproxy_backend_limit_sessions > 0'
       for: 2m
       labels:
@@ -148,7 +148,7 @@ groups:
         summary: HAProxy down (instance {{ $labels.instance }})
         description: "HAProxy down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyHighHttp4xxErrorRateBackend(v1)
+    - alert: HaproxyHighHttp4xxErrorRateBackendV1
       expr: 'sum by (backend) (rate(haproxy_server_http_responses_total{code="4xx"}[1m])) / sum by (backend) (rate(haproxy_server_http_responses_total[1m])) * 100 > 5 and sum by (backend) (rate(haproxy_server_http_responses_total[1m])) > 0'
       for: 1m
       labels:
@@ -157,7 +157,7 @@ groups:
         summary: HAProxy high HTTP 4xx error rate backend (v1) (instance {{ $labels.instance }})
         description: "Too many HTTP requests with status 4xx (> 5%) on backend {{ $labels.backend }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyHighHttp5xxErrorRateBackend(v1)
+    - alert: HaproxyHighHttp5xxErrorRateBackendV1
       expr: 'sum by (backend) (rate(haproxy_server_http_responses_total{code="5xx"}[1m])) / sum by (backend) (rate(haproxy_server_http_responses_total[1m])) * 100 > 5 and sum by (backend) (rate(haproxy_server_http_responses_total[1m])) > 0'
       for: 1m
       labels:
@@ -166,7 +166,7 @@ groups:
         summary: HAProxy high HTTP 5xx error rate backend (v1) (instance {{ $labels.instance }})
         description: "Too many HTTP requests with status 5xx (> 5%) on backend {{ $labels.backend }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyHighHttp4xxErrorRateServer(v1)
+    - alert: HaproxyHighHttp4xxErrorRateServerV1
       expr: 'sum by (server) (rate(haproxy_server_http_responses_total{code="4xx"}[1m]) * 100) / sum by (server) (rate(haproxy_server_http_responses_total[1m])) > 5 and sum by (server) (rate(haproxy_server_http_responses_total[1m])) > 0'
       for: 1m
       labels:
@@ -175,7 +175,7 @@ groups:
         summary: HAProxy high HTTP 4xx error rate server (v1) (instance {{ $labels.instance }})
         description: "Too many HTTP requests with status 4xx (> 5%) on server {{ $labels.server }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyHighHttp5xxErrorRateServer(v1)
+    - alert: HaproxyHighHttp5xxErrorRateServerV1
       expr: 'sum by (server) (rate(haproxy_server_http_responses_total{code="5xx"}[1m]) * 100) / sum by (server) (rate(haproxy_server_http_responses_total[1m])) > 5 and sum by (server) (rate(haproxy_server_http_responses_total[1m])) > 0'
       for: 1m
       labels:
@@ -184,7 +184,7 @@ groups:
         summary: HAProxy high HTTP 5xx error rate server (v1) (instance {{ $labels.instance }})
         description: "Too many HTTP requests with status 5xx (> 5%) on server {{ $labels.server }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyServerResponseErrors(v1)
+    - alert: HaproxyServerResponseErrorsV1
       expr: 'sum by (server) (rate(haproxy_server_response_errors_total[1m]) * 100) / sum by (server) (rate(haproxy_server_http_responses_total[1m])) > 5 and sum by (server) (rate(haproxy_server_http_responses_total[1m])) > 0'
       for: 1m
       labels:
@@ -193,7 +193,7 @@ groups:
         summary: HAProxy server response errors (v1) (instance {{ $labels.instance }})
         description: "Too many response errors to {{ $labels.server }} server (> 5%).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyBackendConnectionErrors(v1)
+    - alert: HaproxyBackendConnectionErrorsV1
       expr: 'sum by (backend) (rate(haproxy_backend_connection_errors_total[1m])) > 100'
       for: 1m
       labels:
@@ -202,7 +202,7 @@ groups:
         summary: HAProxy backend connection errors (v1) (instance {{ $labels.instance }})
         description: "Too many connection errors to {{ $labels.backend }} backend (> 100 req/s). Request throughput may be too high.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyServerConnectionErrors(v1)
+    - alert: HaproxyServerConnectionErrorsV1
       expr: 'sum by (server) (rate(haproxy_server_connection_errors_total[1m])) > 100'
       for: 0m
       labels:
@@ -220,7 +220,7 @@ groups:
         summary: HAProxy backend max active session (instance {{ $labels.instance }})
         description: "HAProxy backend {{ $labels.backend }} is reaching session limit (> 80%).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyPendingRequests(v1)
+    - alert: HaproxyPendingRequestsV1
       expr: 'sum by (backend) (haproxy_backend_current_queue) > 0'
       for: 2m
       labels:
@@ -229,7 +229,7 @@ groups:
         summary: HAProxy pending requests (v1) (instance {{ $labels.instance }})
         description: "Some HAProxy requests are pending on {{ $labels.backend }} backend\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyHttpSlowingDown(v1)
+    - alert: HaproxyHttpSlowingDownV1
       expr: 'avg by (backend) (haproxy_backend_http_total_time_average_seconds) > 1'
       for: 1m
       labels:
@@ -238,7 +238,7 @@ groups:
         summary: HAProxy HTTP slowing down (v1) (instance {{ $labels.instance }})
         description: "Average request time is increasing\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyRetryHigh(v1)
+    - alert: HaproxyRetryHighV1
       expr: 'sum by (backend) (rate(haproxy_backend_retry_warnings_total[1m])) > 10'
       for: 2m
       labels:
@@ -265,7 +265,7 @@ groups:
         summary: HAProxy server down (instance {{ $labels.instance }})
         description: "HAProxy server is down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyFrontendSecurityBlockedRequests(v1)
+    - alert: HaproxyFrontendSecurityBlockedRequestsV1
       expr: 'sum by (frontend) (rate(haproxy_frontend_requests_denied_total[2m])) > 10'
       for: 2m
       labels:
@@ -274,7 +274,7 @@ groups:
         summary: HAProxy frontend security blocked requests (v1) (instance {{ $labels.instance }})
         description: "HAProxy is blocking requests for security reason\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: HaproxyServerHealthcheckFailure(v1)
+    - alert: HaproxyServerHealthcheckFailureV1
       expr: 'increase(haproxy_server_check_failures_total[1m]) > 2'
       for: 0m
       labels:
@@ -294,3 +294,45 @@ groups:
     annotations:
       summary: HAProxy proxy down (instance {{ $labels.instance }})
       description: "HAProxy proxy is down\n  VALUE = {{ $value }}\n  LABELS: {{ $labels }}"
+
+- name: HaproxyAdditional
+
+  rules:
+
+    - alert: HaproxyDroppingLogs
+      expr: 'rate(haproxy_process_dropped_logs_total[5m]) != 0'
+      for: 0m
+      labels:
+        severity: warning
+      annotations:
+        summary: "HAProxy dropping logs (instance {{ $labels.instance }})"
+        description: "HAProxy {{ $labels.instance }} is dropping log messages, which usually indicates the syslog/logging backend cannot keep up or is unreachable.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: HaproxyBackendHealthcheckFlapping
+      expr: 'rate(haproxy_backend_check_up_down_total[5m]) != 0'
+      for: 0m
+      labels:
+        severity: warning
+      annotations:
+        summary: "HAProxy backend healthcheck flapping (instance {{ $labels.instance }})"
+        description: "Backend {{ $labels.proxy }} on {{ $labels.instance }} has servers repeatedly transitioning between UP and DOWN health-check states, which points to unstable health checks or a flaky network path rather than a hard failure.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: HaproxyServerHealthcheckFlapping
+      expr: 'rate(haproxy_server_check_up_down_total[5m]) != 0'
+      for: 0m
+      labels:
+        severity: warning
+      annotations:
+        summary: "HAProxy server healthcheck flapping (instance {{ $labels.instance }})"
+        description: "Server {{ $labels.server }} on {{ $labels.instance }} is repeatedly transitioning between UP and DOWN health-check states, which may indicate an unstable backend node or overly sensitive health-check thresholds.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+    # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+    - alert: HaproxyFlapping
+      expr: 'changes(haproxy_up[10m]) >= 4'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "HAProxy flapping (instance {{ $labels.instance }})"
+        description: "HAProxy on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

@@ -4,7 +4,7 @@
 
 groups:
 
-- name: EmbeddedExporter
+- name: HashicorpVault
 
   rules:
 
@@ -43,3 +43,40 @@ groups:
       annotations:
         summary: Vault cluster health (instance {{ $labels.instance }})
         description: "Vault cluster is not healthy: only {{ $value | humanizePercentage }} of nodes are active.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: VaultAutopilotUnhealthy
+      expr: 'min(vault_autopilot_healthy) by (instance) == 0'
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Vault autopilot unhealthy (instance {{ $labels.instance }})"
+        description: "Vault Autopilot reports the Raft integrated storage cluster on {{ $labels.instance }} as unhealthy, which may indicate node health, quorum, or version mismatch issues.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: VaultAuditLogWriteFailures
+      expr: 'sum(rate(vault_audit_log_request_failure[5m])) by (instance) > 0 or sum(rate(vault_audit_log_response_failure[5m])) by (instance) > 0'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Vault audit log write failures (instance {{ $labels.instance }})"
+        description: "Vault failed to write to an audit device on {{ $labels.instance }} ({{ $value | printf \"%.2f\" }} failures/s), so audit log entries may be incomplete. Check audit device connectivity, disk space, or permissions.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: VaultLowResponseSuccessRate
+      expr: '(1 - sum(rate(vault_core_response_status_code{type="5xx"}[5m])) by (instance) / sum(rate(vault_core_response_status_code[5m])) by (instance)) * 100 < 95 and sum(rate(vault_core_response_status_code{type="5xx"}[5m])) by (instance) > 1'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Vault low response success rate (instance {{ $labels.instance }})"
+        description: "Less than 95% of Vault API responses succeeded (non-5xx) on {{ $labels.instance }} (current value: {{ $value | printf \"%.1f\" }}%).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 100 is a rough default; storage-apply backlog scales with your Raft cluster's write throughput — adjust based on your workload.
+    - alert: VaultRaftFsmPendingHigh
+      expr: 'vault_raft_storage_stats_fsm_pending > 100'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Vault raft FSM pending high (instance {{ $labels.instance }})"
+        description: "Vault Raft peer {{ $labels.peer_id }} on {{ $labels.instance }} has {{ $value }} pending FSM operations, indicating a storage apply backlog on the integrated Raft storage backend.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

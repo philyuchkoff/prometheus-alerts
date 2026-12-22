@@ -4,7 +4,7 @@
 
 groups:
 
-- name: EmbeddedExporter
+- name: Cilium
 
   rules:
 
@@ -167,7 +167,7 @@ groups:
         summary: Cilium agent policy implementation delay (instance {{ $labels.instance }})
         description: "Cilium agent {{ $labels.pod }} P99 policy deployment latency exceeds 60 seconds. Endpoints may run with stale policies.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: CiliumNode-localHighIdentityAllocation
+    - alert: CiliumNodeLocalHighIdentityAllocation
       expr: '(sum(cilium_identity{type="node_local"}) by (pod) / (2^16-1)) > 0.8'
       for: 5m
       labels:
@@ -295,3 +295,15 @@ groups:
       annotations:
         summary: Cilium Hubble high DNS error rate (instance {{ $labels.instance }})
         description: "Cilium Hubble on {{ $labels.pod }} is observing more than 10% DNS error responses.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # The status label was removed from this metric in Cilium v1.13; the counter is only
+    # incremented on interface-creation calls, so any nonzero rate here reflects operator
+    # IPAM activity, not necessarily failures specifically.
+    - alert: CiliumOperatorIpamInterfaceCreationRateHigh
+      expr: 'sum(rate(cilium_operator_ipam_interface_creation_ops[5m])) by () > 0.05'
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Cilium operator IPAM interface creation rate high (instance {{ $labels.instance }})"
+        description: "Cilium operator is creating IPAM network interfaces at a high rate. This indicates churn and may correlate with IPAM issues depending on your Cilium version.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

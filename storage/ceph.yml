@@ -106,3 +106,109 @@ groups:
     annotations:
       summary: Ceph PG unavailable (instance {{ $labels.instance }})
       description: "Some Ceph placement groups are unavailable.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephMonitorQuorumAtRisk
+    expr: '(ceph_health_detail{name="MON_DOWN"} == 1) * on() group_right() (count(ceph_mon_quorum_status == 1) == bool (floor(count(ceph_mon_metadata) / 2) + 1)) == 1'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Ceph monitor quorum at risk (instance {{ $labels.instance }})"
+      description: "Ceph monitor quorum is at the minimum required to stay operational; losing one more monitor will make the cluster inoperable for all clients.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephMonitorDown
+    expr: 'count(ceph_mon_quorum_status == 0) <= (count(ceph_mon_metadata) - floor(count(ceph_mon_metadata) / 2 + 1))'
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Ceph monitor down (instance {{ $labels.instance }})"
+      description: "One or more Ceph monitors are down while quorum is still intact; losing an additional monitor would make the cluster inoperable.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # Ceph internally triggers OSD_NEARFULL based on the nearfull_ratio (default 85%).
+  # ceph_health_detail exposes named health checks as individual time series.
+  - alert: CephOsdNearFull
+    expr: 'ceph_health_detail{name="OSD_NEARFULL"} == 1'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Ceph OSD near full (instance {{ $labels.instance }})"
+      description: "A Ceph OSD is dangerously full. Please add more disks.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephHealthError
+    expr: 'ceph_health_status == 2'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Ceph health error (instance {{ $labels.instance }})"
+      description: "Ceph cluster is in HEALTH_ERR state\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephOsdFull
+    expr: 'ceph_health_detail{name="OSD_FULL"} == 1'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Ceph OSD full (instance {{ $labels.instance }})"
+      description: "One or more Ceph OSDs have reached the full ratio; writes to the affected pools are blocked until space is freed or OSDs are added.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephDaemonCrashDetected
+    expr: 'ceph_health_detail{name="RECENT_CRASH"} == 1'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Ceph daemon crash detected (instance {{ $labels.instance }})"
+      description: "One or more Ceph daemons (OSD, mon, mgr, mds...) have crashed recently and the crash has not been acknowledged. Investigate and archive with 'ceph crash archive <id>'.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephMdsUnhealthy
+    expr: 'ceph_health_detail{name=~"MDS_DAMAGE|MDS_ALL_DOWN|FS_DEGRADED|FS_WITH_FAILED_MDS|MDS_HEALTH_READ_ONLY"} == 1'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Ceph MDS unhealthy (instance {{ $labels.instance }})"
+      description: "The CephFS filesystem is damaged, fully offline, degraded, has a failed MDS rank with no standby, or has switched to read-only mode. Data may be partially or fully inaccessible; check 'ceph fs status' for details.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephHealthWarning
+    expr: 'ceph_health_status == 1'
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Ceph health warning (instance {{ $labels.instance }})"
+      description: "Ceph cluster is in HEALTH_WARN state\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephPoolNearFull
+    expr: 'ceph_health_detail{name="POOL_NEAR_FULL"} == 1'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Ceph pool near full (instance {{ $labels.instance }})"
+      description: "A Ceph pool has exceeded its near-full threshold. Writes may still succeed, but the pool risks going read-only if more capacity isn't made available soon.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephPgNotScrubbed
+    expr: 'ceph_health_detail{name="PG_NOT_SCRUBBED"} == 1'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Ceph PG not scrubbed (instance {{ $labels.instance }})"
+      description: "One or more placement groups have missed their scrub interval, which checks metadata integrity and consistency across replicas. Run 'ceph pg scrub <pgid>' to trigger manually.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephPgNotDeepScrubbed
+    expr: 'ceph_health_detail{name="PG_NOT_DEEP_SCRUBBED"} == 1'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Ceph PG not deep scrubbed (instance {{ $labels.instance }})"
+      description: "One or more placement groups have missed their deep scrub interval, which compares data replicas to protect against silent bit-rot.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephSlowOps
+    expr: 'ceph_healthcheck_slow_ops > 0'
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Ceph slow ops (instance {{ $labels.instance }})"
+      description: "{{ $value }} OSD/mon requests are taking longer than the configured complaint time to complete, an early symptom of client-facing latency and cluster degradation.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: CephPoolFull
+    expr: 'ceph_health_detail{name="POOL_FULL"} == 1'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Ceph pool full (instance {{ $labels.instance }})"
+      description: "A Ceph pool has reached its quota, or the OSDs backing it have reached the full threshold; writes to the pool are blocked until quota is increased or capacity is added.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

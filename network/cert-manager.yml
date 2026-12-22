@@ -4,11 +4,11 @@
 
 groups:
 
-- name: EmbeddedExporter
+- name: CertManager
 
   rules:
 
-    - alert: Cert-managerAbsent
+    - alert: CertManagerAbsent
       expr: 'absent(up{job="cert-manager"})'
       for: 10m
       labels:
@@ -18,7 +18,7 @@ groups:
         description: "Cert-Manager has disappeared from Prometheus service discovery. New certificates will not be able to be minted, and existing ones can't be renewed until cert-manager is back.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     # Threshold of 21 days is a rough default. ACME certificates are typically renewed 30 days before expiry, so expiring within 21 days may indicate issuer misconfiguration.
-    - alert: Cert-managerCertificateExpiringSoon
+    - alert: CertManagerCertificateExpiringSoon
       expr: 'avg by (exported_namespace, namespace, name) (certmanager_certificate_expiration_timestamp_seconds - time()) < (21 * 24 * 3600)'
       for: 1h
       labels:
@@ -27,7 +27,7 @@ groups:
         summary: Cert-Manager certificate expiring soon (instance {{ $labels.instance }})
         description: "The certificate {{ $labels.name }} is expiring in less than 21 days.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
-    - alert: Cert-managerCertificateNotReady
+    - alert: CertManagerCertificateNotReady
       expr: 'max by (name, exported_namespace, namespace, condition) (certmanager_certificate_ready_status{condition!="True"} == 1)'
       for: 10m
       labels:
@@ -38,7 +38,7 @@ groups:
 
     # Metric renamed in cert-manager v1.19+ (dropped the http_ prefix): certmanager_acme_client_request_count.
     # For cert-manager < v1.19, use: certmanager_http_acme_client_request_count.
-    - alert: Cert-managerHittingAcmeRateLimits
+    - alert: CertManagerHittingAcmeRateLimits
       expr: 'sum by (host) (rate(certmanager_acme_client_request_count{status="429"}[5m])) > 0'
       for: 5m
       labels:

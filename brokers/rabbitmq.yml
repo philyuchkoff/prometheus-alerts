@@ -122,3 +122,98 @@ groups:
     annotations:
       summary: Rabbitmq unactive exchange (instance {{ $labels.instance }})
       description: "Exchange receive less than 5 msgs per second\n  VALUE = {{ $value }}\n  LABELS: {{ $labels }}"
+  # 1m delay allows a restart without triggering an alert.
+  - alert: RabbitmqNodeDown
+    expr: 'sum(rabbitmq_build_info) < 3'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "RabbitMQ node down (instance {{ $labels.instance }})"
+      description: "Less than 3 nodes running in RabbitMQ cluster\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RabbitmqMemoryAlarmActive
+    expr: 'rabbitmq_alarms_memory_used_watermark > 0'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "RabbitMQ memory alarm active (instance {{ $labels.instance }})"
+      description: "Memory alarm is active on node {{ $labels.instance }} (vm_memory_high_watermark reached); publishers are blocked cluster-wide until memory is freed.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RabbitmqDiskSpaceAlarmActive
+    expr: 'rabbitmq_alarms_free_disk_space_watermark > 0'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "RabbitMQ disk space alarm active (instance {{ $labels.instance }})"
+      description: "Disk space alarm is active on node {{ $labels.instance }} (disk_free_limit reached); publishers are blocked cluster-wide until disk space is freed.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RabbitmqPredictedLowDiskWatermark
+    expr: 'predict_linear(rabbitmq_disk_space_available_bytes[24h], 24*3600) < rabbitmq_disk_space_available_limit_bytes'
+    for: 1h
+    labels:
+      severity: warning
+    annotations:
+      summary: "RabbitMQ predicted low disk watermark (instance {{ $labels.instance }})"
+      description: "Based on the trend of available disk space over the last 24h, node {{ $labels.instance }} is predicted to hit its disk space alarm threshold within 24 hours, which would block all publishers cluster-wide.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RabbitmqHighConnectionChurn
+    expr: '(sum(rate(rabbitmq_connections_closed_total[5m])) + sum(rate(rabbitmq_connections_opened_total[5m]))) / sum(rabbitmq_connections) > 0.1 and sum(rabbitmq_connections) >= 100'
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "RabbitMQ high connection churn (instance {{ $labels.instance }})"
+      description: "{{ $value | humanizePercentage }} of RabbitMQ connections are being opened or closed per second, indicating clients use short-lived connections instead of long-lived ones, which wastes CPU and file descriptors.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # 1m delay allows a restart without triggering an alert.
+  - alert: RabbitmqNodeNotDistributed
+    expr: 'erlang_vm_dist_node_state < 3'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "RabbitMQ node not distributed (instance {{ $labels.instance }})"
+      description: "Distribution link to peer {{ $labels.peer }} is not 'up' (state {{ $value }})\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: RabbitmqInstancesDifferentVersions
+    expr: 'count(count(rabbitmq_build_info) by (rabbitmq_version)) > 1'
+    for: 1h
+    labels:
+      severity: warning
+    annotations:
+      summary: "RabbitMQ instances different versions (instance {{ $labels.instance }})"
+      description: "Running different version of RabbitMQ in the same cluster, can lead to failure.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # 1000 is a rough default; queue depth depends on the balance between your producer and consumer throughput — adjust based on your workload.
+  - alert: RabbitmqTooManyReadyMessages
+    expr: 'sum(rabbitmq_queue_messages_ready) BY (queue) > 1000'
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: "RabbitMQ too many ready messages (instance {{ $labels.instance }})"
+      description: "RabbitMQ too many ready messages on queue {{ $labels.queue }} ({{ $value }})\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # Threshold of 3 avoids noise from occasional misroutes. Adjust based on your expected traffic patterns.
+  - alert: RabbitmqUnroutableMessages
+    expr: 'increase(rabbitmq_channel_messages_unroutable_returned_total[5m]) > 3 or increase(rabbitmq_channel_messages_unroutable_dropped_total[5m]) > 3'
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "RabbitMQ unroutable messages (instance {{ $labels.instance }})"
+      description: "A queue has unroutable messages ({{ $value }} in the last 5m)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+  # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+  - alert: RabbitmqFlapping
+    expr: 'changes(rabbitmq_up[10m]) >= 4'
+    for: 0m
+    labels:
+      severity: critical
+    annotations:
+      summary: "RabbitMQ flapping (instance {{ $labels.instance }})"
+      description: "RabbitMQ on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # 1000 is a rough default; connection count scales with your client/application count — adjust based on your workload.
+  - alert: RabbitmqInstanceTooManyConnections
+    expr: 'rabbitmq_connections > 1000'
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "RabbitMQ instance too many connections (instance {{ $labels.instance }})"
+      description: "RabbitMQ instance has too many connections (> 1000)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

@@ -32,3 +32,162 @@ groups:
       annotations:
         summary: OpenTelemetry Collector queue full (instance {{ $labels.instance }})
         description: "OpenTelemetry Collector queue is full\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 1m delay allows a restart without triggering an alert.
+    # The job regex matches the official opentelemetry-collector and opentelemetry-operator Helm charts. Adjust it if you deploy otherwise.
+    - alert: OpentelemetryCollectorDown
+      expr: 'up{job=~".*(otel.*collector|opentelemetry-collector|collector-monitoring).*"} == 0'
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "OpenTelemetry Collector down (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector instance {{ $labels.instance }} is down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+    # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+    # The job regex matches the official opentelemetry-collector and opentelemetry-operator Helm charts. Adjust it if you deploy otherwise.
+    - alert: OpentelemetryCollectorFlapping
+      expr: 'changes(up{job=~".*(otel.*collector|opentelemetry-collector|collector-monitoring).*"}[10m]) >= 4'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "OpenTelemetry Collector flapping (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: OpentelemetryCollectorHighMemoryUsage
+      expr: '(otelcol_process_runtime_heap_alloc_bytes / on(instance, job) otelcol_process_runtime_total_sys_memory_bytes) > 0.9'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector high memory usage (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector memory usage is above 90%\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Threshold of 0.05/s avoids firing on transient single-event spikes.
+    - alert: OpentelemetryCollectorReceiverRefusedSpans
+      expr: 'rate(otelcol_receiver_refused_spans[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "OpenTelemetry Collector receiver refused spans (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector is refusing {{ $value | humanize }}/s spans on {{ $labels.receiver }}.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Threshold of 0.05/s avoids firing on transient single-event spikes.
+    - alert: OpentelemetryCollectorReceiverRefusedMetricPoints
+      expr: 'rate(otelcol_receiver_refused_metric_points[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "OpenTelemetry Collector receiver refused metric points (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector is refusing {{ $value | humanize }}/s metric points on {{ $labels.receiver }}.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Threshold of 0.05/s avoids firing on transient single-event spikes.
+    - alert: OpentelemetryCollectorReceiverRefusedLogRecords
+      expr: 'rate(otelcol_receiver_refused_log_records[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "OpenTelemetry Collector receiver refused log records (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector is refusing {{ $value | humanize }}/s log records on {{ $labels.receiver }}.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: OpentelemetryCollectorOtlpReceiverErrors
+      expr: 'rate(otelcol_receiver_accepted_spans{receiver=~"otlp"}[5m]) == 0 and rate(otelcol_receiver_refused_spans{receiver=~"otlp"}[5m]) > 0'
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: "OpenTelemetry Collector OTLP receiver errors (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector OTLP receiver is completely failing - all spans are being refused\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Threshold of 0.05/s avoids firing on transient single-event spikes.
+    - alert: OpentelemetryCollectorExporterFailedSpans
+      expr: 'rate(otelcol_exporter_send_failed_spans[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector exporter failed spans (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector failing to send {{ $value | humanize }}/s spans via {{ $labels.exporter }}.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Threshold of 0.05/s avoids firing on transient single-event spikes.
+    - alert: OpentelemetryCollectorExporterFailedMetricPoints
+      expr: 'rate(otelcol_exporter_send_failed_metric_points[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector exporter failed metric points (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector failing to send {{ $value | humanize }}/s metric points via {{ $labels.exporter }}.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Threshold of 0.05/s avoids firing on transient single-event spikes.
+    - alert: OpentelemetryCollectorExporterFailedLogRecords
+      expr: 'rate(otelcol_exporter_send_failed_log_records[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector exporter failed log records (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector failing to send {{ $value | humanize }}/s log records via {{ $labels.exporter }}.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: OpentelemetryCollectorExporterQueueNearlyFull
+      expr: '(otelcol_exporter_queue_size / on(instance, job, exporter) otelcol_exporter_queue_capacity) > 0.8 and otelcol_exporter_queue_capacity > 0'
+      for: 0m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector exporter queue nearly full (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector exporter {{ $labels.exporter }} queue is over 80% full\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Threshold of 0.05/s avoids firing on transient single-event spikes.
+    # These processor metrics are deprecated since collector v0.110.0.
+    - alert: OpentelemetryCollectorProcessorRefusedSpans
+      expr: 'rate(otelcol_processor_refused_spans[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector processor refused spans (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector processor {{ $labels.processor }} is refusing spans ({{ $value | humanize }}/s), likely due to backpressure.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Threshold of 0.05/s avoids firing on transient single-event spikes.
+    # These processor metrics are deprecated since collector v0.110.0.
+    - alert: OpentelemetryCollectorProcessorRefusedMetricPoints
+      expr: 'rate(otelcol_processor_refused_metric_points[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector processor refused metric points (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector processor {{ $labels.processor }} is refusing metric points ({{ $value | humanize }}/s), likely due to backpressure.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: OpentelemetryCollectorExporterEnqueueFailedSpans
+      expr: 'rate(otelcol_exporter_enqueue_failed_spans[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector exporter enqueue failed spans (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector exporter {{ $labels.exporter }} is dropping {{ $value | humanize }}/s spans because its sending queue is full and rejects new items before they can be queued.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: OpentelemetryCollectorExporterEnqueueFailedMetricPoints
+      expr: 'rate(otelcol_exporter_enqueue_failed_metric_points[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector exporter enqueue failed metric points (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector exporter {{ $labels.exporter }} is dropping {{ $value | humanize }}/s metric points because its sending queue is full and rejects new items before they can be queued.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: OpentelemetryCollectorExporterEnqueueFailedLogRecords
+      expr: 'rate(otelcol_exporter_enqueue_failed_log_records[5m]) > 0.05'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "OpenTelemetry Collector exporter enqueue failed log records (instance {{ $labels.instance }})"
+        description: "OpenTelemetry Collector exporter {{ $labels.exporter }} is dropping {{ $value | humanize }}/s log records because its sending queue is full and rejects new items before they can be queued.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

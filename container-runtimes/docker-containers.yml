@@ -58,3 +58,38 @@ groups:
     annotations:
       summary: Container high throttle rate (instance {{ $labels.instance }})
       description: "Container is being throttled\n  VALUE = {{ $value }}\n  LABELS: {{ $labels }}"
+  # Only fires for containers with explicit CPU limits. Containers without limits have cpu_quota=0, which is filtered out by the guard.
+  - alert: ContainerHighCpuUtilization
+    expr: '(sum(rate(container_cpu_usage_seconds_total{container!=""}[5m])) by (pod, container) / sum(container_spec_cpu_quota{container!=""}/container_spec_cpu_period{container!=""}) by (pod, container) * 100) > 80 and sum(container_spec_cpu_quota{container!=""}/container_spec_cpu_period{container!=""}) by (pod, container) > 0'
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Container High CPU utilization (instance {{ $labels.instance }})"
+      description: "Container CPU utilization is above 80% (current: {{ $value | printf \"%.2f\" }}%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # 25 percentage-point threshold is a rough default; acceptable CPU volatility depends on your workload's nature (bursty batch jobs vs steady services) — adjust based on your baseline.
+  - alert: ContainerHighLowChangeCpuUsage
+    expr: '(abs((sum by (instance, name) (rate(container_cpu_usage_seconds_total{name!=""}[1m])) * 100) - (sum by (instance, name) (rate(container_cpu_usage_seconds_total{name!=""}[1m] offset 1m)) * 100)) or abs((sum by (instance, name) (rate(container_cpu_usage_seconds_total{name!=""}[1m])) * 100) - (sum by (instance, name) (rate(container_cpu_usage_seconds_total{name!=""}[5m] offset 1m)) * 100))) > 25'
+    for: 0m
+    labels:
+      severity: info
+    annotations:
+      summary: "Container high low change CPU usage (instance {{ $labels.instance }})"
+      description: "This alert rule monitors the absolute change in CPU usage within a time window and triggers an alert when the change exceeds 25%.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: ContainerLowCpuUtilization
+    expr: '(sum(rate(container_cpu_usage_seconds_total{container!=""}[5m])) by (pod, container) / sum(container_spec_cpu_quota{container!=""}/container_spec_cpu_period{container!=""}) by (pod, container) * 100) < 20 and sum(container_spec_cpu_quota{container!=""}/container_spec_cpu_period{container!=""}) by (pod, container) > 0'
+    for: 7d
+    labels:
+      severity: info
+    annotations:
+      summary: "Container Low CPU utilization (instance {{ $labels.instance }})"
+      description: "Container CPU utilization is under 20% for 1 week. Consider reducing the allocated CPU. (current: {{ $value | printf \"%.2f\" }}%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # Docker-specific health check rule. 0=unhealthy, 1=healthy, -1=no health check configured.
+  - alert: ContainerUnhealthy
+    expr: 'container_health_state == 0'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Container Unhealthy (instance {{ $labels.instance }})"
+      description: "Container {{ $labels.name }} on {{ $labels.instance }} has been reporting an unhealthy Docker health check status for more than 5m\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

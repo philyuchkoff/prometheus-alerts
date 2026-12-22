@@ -4,7 +4,7 @@
 
 groups:
 
-- name: EmbeddedExporter
+- name: Mimir
 
   # Mimir uses the `cortex_` metric prefix for backward compatibility with Cortex. This is intentional and expected.
   rules:
@@ -488,3 +488,64 @@ groups:
       annotations:
         summary: Mimir too many restarts (instance {{ $labels.instance }})
         description: "Mimir has restarted more than twice in the last 15 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+- name: GrafanaMimirAdditional
+
+  rules:
+
+    # 1-hour threshold is a rough default; upload time depends on your object storage backend and network bandwidth — adjust based on your baseline.
+    - alert: MimirIngesterHasUnshippedBlocks
+      expr: '(time() - cortex_ingester_oldest_unshipped_block_timestamp_seconds > 3600) and (cortex_ingester_oldest_unshipped_block_timestamp_seconds > 0)'
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Mimir ingester has unshipped blocks (instance {{ $labels.instance }})"
+        description: "Mimir ingester {{ $labels.instance }} compacted its TSDB head into a local block more than 1 hour ago but has not yet uploaded it to object storage.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 4-hour threshold is a rough default; upload cadence depends on your object storage backend and network bandwidth — adjust based on your baseline.
+    - alert: MimirIngesterNotShippingBlocks
+      expr: '(time() - cortex_ingester_shipper_last_successful_upload_timestamp_seconds > 4 * 3600) and (cortex_ingester_shipper_last_successful_upload_timestamp_seconds > 0) and (rate(cortex_ingester_ingested_samples_total[5m]) > 0)'
+      for: 15m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Mimir ingester not shipping blocks (instance {{ $labels.instance }})"
+        description: "Mimir ingester {{ $labels.instance }} has not shipped any TSDB block to object storage in the last 4 hours despite actively ingesting samples, risking data loss if the ingester is replaced or crashes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: MimirIngesterTsdbWalCorrupted
+      expr: 'count by (job) (rate(cortex_ingester_tsdb_wal_corruptions_total[5m]) > 0) > 1'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Mimir ingester TSDB WAL corrupted (instance {{ $labels.instance }})"
+        description: "Mimir ingester in {{ $labels.job }} detected a corrupted TSDB write-ahead log, risking sample loss when the ingester restarts and replays the WAL.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: MimirCompactorNeverRunCompactionCritical
+      expr: 'cortex_compactor_last_successful_run_timestamp_seconds == 0'
+      for: 12h
+      labels:
+        severity: critical
+      annotations:
+        summary: "Mimir compactor never run compaction critical (instance {{ $labels.instance }})"
+        description: "Mimir compactor {{ $labels.instance }} has not run compaction since it started, over 12 hours ago.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: MimirCompactorNeverRunCompactionWarning
+      expr: 'cortex_compactor_last_successful_run_timestamp_seconds == 0'
+      for: 6h
+      labels:
+        severity: warning
+      annotations:
+        summary: "Mimir compactor never run compaction warning (instance {{ $labels.instance }})"
+        description: "Mimir compactor {{ $labels.instance }} has not run compaction since it started, over 6 hours ago.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 2.5s threshold is a rough default; acceptable latency varies by route and your SLO — adjust based on your baseline.
+    - alert: MimirRequestLatencyHigh
+      expr: 'histogram_quantile(0.99, sum by (job, route, le) (rate(cortex_request_duration_seconds_bucket{route!~"ready|debug_pprof"}[5m]))) > 2.5'
+      for: 15m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Mimir request latency high (instance {{ $labels.instance }})"
+        description: "Mimir {{ $labels.job }} {{ $labels.route }} is experiencing a p99 request latency of {{ $value }}s.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

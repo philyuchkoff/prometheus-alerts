@@ -171,3 +171,71 @@ groups:
       annotations:
         summary: CouchDB critical log entries (instance {{ $labels.instance }})
         description: "Critical or error log entries detected in the last 5 minutes\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+    # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+    - alert: CouchdbNodeFlapping
+      expr: 'changes(couchdb_httpd_node_up[10m]) >= 4 or changes(couchdb_httpd_up[10m]) >= 4'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "CouchDB node flapping (instance {{ $labels.instance }})"
+        description: "CouchDB node on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: CouchdbReplicatorJobsCrashing
+      expr: 'increase(couchdb_replicator_jobs{metric="crashes"}[5m]) > 0'
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "CouchDB Replicator jobs crashing (instance {{ $labels.instance }})"
+        description: "Replicator jobs are crashing, indicating replication tasks are failing unexpectedly.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: CouchdbReplicatorConnectionOwnerCrashing
+      expr: 'increase(couchdb_replicator_connections{metric="owner_crashes"}[5m]) > 0'
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "CouchDB Replicator connection owner crashing (instance {{ $labels.instance }})"
+        description: "Replicator HTTP connection owner processes are crashing, which can disrupt replication.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: CouchdbReplicatorConnectionWorkerCrashing
+      expr: 'increase(couchdb_replicator_connections{metric="worker_crashes"}[5m]) > 0'
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "CouchDB Replicator connection worker crashing (instance {{ $labels.instance }})"
+        description: "Replicator HTTP connection worker processes are crashing, which can disrupt replication.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 1000ms threshold is a rough default; normal request latency depends on your query complexity and dataset size — adjust based on your baseline.
+    - alert: CouchdbRequestLatencyCritical
+      expr: 'couchdb_httpd_request_time{metric="ArithmeticMean"} > 1000'
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "CouchDB request latency critical (instance {{ $labels.instance }})"
+        description: "Average CouchDB request time is above 1000ms, indicating severe performance degradation.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 10 is a rough default; replication backlog scales with your replication workload and network — adjust based on your baseline.
+    - alert: CouchdbReplicatorJobsPending
+      expr: 'couchdb_replicator_jobs{metric="pending"} > 10'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "CouchDB Replicator jobs pending (instance {{ $labels.instance }})"
+        description: "More than 10 replicator jobs are pending, which may mean replication is falling behind.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 500ms threshold is a rough default; normal request latency depends on your query complexity and dataset size — adjust based on your baseline.
+    - alert: CouchdbRequestLatencyHigh
+      expr: 'couchdb_httpd_request_time{metric="ArithmeticMean"} > 500'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "CouchDB request latency high (instance {{ $labels.instance }})"
+        description: "Average CouchDB request time is above 500ms, indicating degraded performance.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

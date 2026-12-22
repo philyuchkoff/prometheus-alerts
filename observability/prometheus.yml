@@ -202,3 +202,103 @@ groups:
     annotations:
       summary: Prometheus TSDB WAL truncations failed (instance {{ $labels.instance }})
       description: "Prometheus encountered {{ $value }} TSDB WAL truncation failures\n  VALUE = {{ $value }}\n  LABELS: {{ $labels }}"
+  # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+  # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+  - alert: PrometheusTargetFlapping
+    expr: 'changes(up[10m]) >= 4'
+    for: 0m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Prometheus target flapping (instance {{ $labels.instance }})"
+      description: "Prometheus target on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusTargetMissingWithWarmupTime
+    expr: 'sum by (instance, job) ((up == 0) * on (instance) group_left(__name__) (node_time_seconds - node_boot_time_seconds > 600))'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Prometheus target missing with warmup time (instance {{ $labels.instance }})"
+      description: "Allow a job time to start up (10 minutes) before alerting that it's down.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # job=~".*alertmanager" matches the official alertmanager and kube-prometheus-stack Helm charts. Adjust it if you deploy otherwise.
+  - alert: PrometheusAlertmanagerJobMissing
+    expr: 'absent(up{job=~".*alertmanager"})'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Prometheus AlertManager job missing (instance {{ $labels.instance }})"
+      description: "A Prometheus AlertManager job has disappeared\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusTargetScrapeOutOfOrder
+    expr: 'increase(prometheus_target_scrapes_sample_out_of_order_total[5m]) > 3'
+    for: 0m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Prometheus target scrape out of order (instance {{ $labels.instance }})"
+      description: "Prometheus is dropping samples because their timestamps arrive out of order ({{ $value }} samples in the last 5 minutes), indicating a misbehaving target or clock skew.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusErrorSendingAlertsToAnyAlertmanager
+    expr: 'min without (alertmanager) (rate(prometheus_notifications_errors_total[5m]) / rate(prometheus_notifications_sent_total[5m])) * 100 > 3'
+    for: 15m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Prometheus error sending alerts to any AlertManager (instance {{ $labels.instance }})"
+      description: "Prometheus is failing to send at least {{ $value | humanize }}% of alerts to every configured Alertmanager, meaning alert delivery is broadly impaired.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusNotIngestingSamples
+    expr: 'sum without(type) (rate(prometheus_tsdb_head_samples_appended_total[5m])) <= 0 and (sum without(scrape_job) (prometheus_target_metadata_cache_entries) > 0 or sum without(rule_group) (prometheus_rule_group_rules) > 0)'
+    for: 10m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Prometheus not ingesting samples (instance {{ $labels.instance }})"
+      description: "Prometheus has stopped appending new samples to its TSDB head although targets or rule groups are still configured, meaning monitoring data may be lost.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusTargetSyncFailure
+    expr: 'increase(prometheus_target_sync_failed_total[10m]) > 0'
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Prometheus target sync failure (instance {{ $labels.instance }})"
+      description: "{{ $value }} Prometheus targets failed to sync because invalid scrape configuration was supplied, meaning those targets are not being scraped.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # 10000 series threshold is a rough default; cardinality scales with how many distinct label combinations your monitored infrastructure produces (dashboards, sharding, high-cardinality labels like user IDs) — adjust based on your metric design, not server size.
+  - alert: PrometheusTimeseriesCardinality
+    expr: 'label_replace(count by(__name__) ({__name__=~".+"}), "name", "$1", "__name__", "(.+)") > 10000'
+    for: 0m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Prometheus timeseries cardinality (instance {{ $labels.instance }})"
+      description: "The \"{{ $labels.name }}\" timeseries cardinality is getting very high: {{ $value }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusErrorSendingAlertsToAlertmanager
+    expr: '(rate(prometheus_notifications_errors_total[5m]) / rate(prometheus_notifications_sent_total[5m])) * 100 > 1'
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Prometheus error sending alerts to AlertManager (instance {{ $labels.instance }})"
+      description: "Prometheus is failing to send {{ $value | humanize }}% of alerts to a specific Alertmanager instance, meaning some alerts may not be delivered.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusServiceDiscoveryRefreshFailure
+    expr: 'increase(prometheus_sd_refresh_failures_total[10m]) > 0'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Prometheus service discovery refresh failure (instance {{ $labels.instance }})"
+      description: "Prometheus failed to refresh service discovery targets using mechanism {{ $labels.mechanism }}, meaning target lists may become stale.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusRuleEvaluationsMissed
+    expr: 'increase(prometheus_rule_group_iterations_missed_total[5m]) > 0'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Prometheus rule evaluations missed (instance {{ $labels.instance }})"
+      description: "Prometheus missed {{ $value }} rule group evaluations in the last 5 minutes, usually caused by rule groups taking longer to evaluate than their configured interval.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PrometheusHighQueryLoad
+    expr: 'prometheus_engine_queries / prometheus_engine_queries_concurrent_max > 0.8'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Prometheus high query load (instance {{ $labels.instance }})"
+      description: "Prometheus query engine has less than 20% available capacity for concurrent queries, meaning it is approaching its configured concurrency limit and may start rejecting queries.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

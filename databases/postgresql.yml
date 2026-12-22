@@ -202,3 +202,74 @@ groups:
     annotations:
       summary: Postgresql too many locks acquired (instance {{ $labels.instance }})
       description: "Too many locks acquired on the database. If this alert happens frequently, we may need to increase the postgres setting max_locks_per_transaction.\n  VALUE = {{ $value }}\n  LABELS: {{ $labels }}"
+  # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+  # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+  - alert: PostgresqlFlapping
+    expr: 'changes(pg_up[10m]) >= 4'
+    for: 0m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Postgresql flapping (instance {{ $labels.instance }})"
+      description: "Postgresql on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # See https://github.com/samber/awesome-prometheus-alerts/issues/289#issuecomment-1164842737
+  - alert: PostgresqlBloatIndexHigh80
+    expr: 'pg_bloat_btree_bloat_pct > 80 and on (idxname) (pg_bloat_btree_real_size > 100000000)'
+    for: 1h
+    labels:
+      severity: warning
+    annotations:
+      summary: "Postgresql bloat index high (> 80%) (instance {{ $labels.instance }})"
+      description: "The index {{ $labels.idxname }} is bloated. You should execute `REINDEX INDEX CONCURRENTLY {{ $labels.idxname }};`\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # See https://github.com/samber/awesome-prometheus-alerts/issues/289#issuecomment-1164842737
+  - alert: PostgresqlBloatTableHigh80
+    expr: 'pg_bloat_table_bloat_pct > 80 and on (relname) (pg_bloat_table_real_size > 200000000)'
+    for: 1h
+    labels:
+      severity: warning
+    annotations:
+      summary: "Postgresql bloat table high (> 80%) (instance {{ $labels.instance }})"
+      description: "The table {{ $labels.relname }} is bloated. You should execute `VACUUM {{ $labels.relname }};`\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # 2 minutes is a rough default; normal transaction duration depends on your workload (OLTP vs batch/reporting queries) — adjust based on your baseline.
+  - alert: PostgresqlLongRunningTransaction
+    expr: 'avg by (datname) (pg_stat_activity_max_tx_duration{datname!~"template.*|postgres"}) > 2 * 60'
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Postgresql long-running transaction (instance {{ $labels.instance }})"
+      description: "A transaction on database {{ $labels.datname }} has been running for more than 2 minutes, which can hold locks, cause table bloat, and delay replication.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PostgresqlLowCacheHitRate
+    expr: 'sum by (datname) (rate(pg_stat_database_blks_hit{datname!~"template.*|postgres",datid!="0"}[5m])) / (sum by (datname) (rate(pg_stat_database_blks_hit{datname!~"template.*|postgres",datid!="0"}[5m])) + sum by (datname) (rate(pg_stat_database_blks_read{datname!~"template.*|postgres",datid!="0"}[5m]))) < 0.98 and (sum by (datname) (rate(pg_stat_database_blks_hit{datname!~"template.*|postgres",datid!="0"}[5m])) + sum by (datname) (rate(pg_stat_database_blks_read{datname!~"template.*|postgres",datid!="0"}[5m]))) > 0'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Postgresql low cache hit rate (instance {{ $labels.instance }})"
+      description: "PostgreSQL buffer cache hit rate for database {{ $labels.datname }} is {{ $value | humanizePercentage }}, below the 98% target, indicating heavy disk I/O; consider increasing shared_buffers.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: PostgresqlMaxConnectionsReached
+    expr: 'sum by (instance, job, server) (pg_stat_activity_count) >= (min by (instance, job, server) (pg_settings_max_connections) - min by (instance, job, server) (pg_settings_superuser_reserved_connections))'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Postgresql max connections reached (instance {{ $labels.instance }})"
+      description: "PostgreSQL instance {{ $labels.instance }} has reached the maximum usable connection limit (max_connections minus superuser_reserved_connections). New client connections will be rejected until connections free up.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # See https://github.com/samber/awesome-prometheus-alerts/issues/289#issuecomment-1164842737
+  - alert: PostgresqlInvalidIndex
+    expr: 'pg_general_index_info_pg_relation_size{indexrelname=~".*ccnew.*"}'
+    for: 6h
+    labels:
+      severity: warning
+    annotations:
+      summary: "Postgresql invalid index (instance {{ $labels.instance }})"
+      description: "The table {{ $labels.relname }} has an invalid index: {{ $labels.indexrelname }}. You should execute `DROP INDEX {{ $labels.indexrelname }};`\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # 50% split is a rough default; write-heavy workloads naturally request more checkpoints. If this fires often, tune checkpoint_timeout/max_wal_size rather than just this threshold.
+  - alert: PostgresqlTooManyCheckpointsRequested
+    expr: 'rate(pg_stat_bgwriter_checkpoints_timed_total[5m]) / (rate(pg_stat_bgwriter_checkpoints_timed_total[5m]) + rate(pg_stat_bgwriter_checkpoints_req_total[5m])) < 0.5 and (rate(pg_stat_bgwriter_checkpoints_timed_total[5m]) + rate(pg_stat_bgwriter_checkpoints_req_total[5m])) > 0'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Postgresql too many checkpoints requested (instance {{ $labels.instance }})"
+      description: "More than half of the checkpoints on {{ $labels.instance }} are unscheduled (requested) rather than timed, which usually means checkpoint_timeout or max_wal_size needs tuning.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

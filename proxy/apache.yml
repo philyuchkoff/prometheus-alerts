@@ -34,3 +34,24 @@ groups:
       annotations:
         summary: Apache restart (instance {{ $labels.instance }})
         description: "Apache has just been restarted.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+    # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+    - alert: ApacheFlapping
+      expr: 'changes(apache_up[10m]) >= 4'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Apache flapping (instance {{ $labels.instance }})"
+        description: "Apache on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 5000ms threshold is a rough default; acceptable response time varies by route and your SLO — adjust based on your baseline.
+    - alert: ApacheResponseTimeTooHigh
+      expr: 'increase(apache_duration_ms_total[5m]) / increase(apache_accesses_total[5m]) > 5000 and increase(apache_accesses_total[5m]) > 0'
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Apache response time too high (instance {{ $labels.instance }})"
+        description: "Apache average response time on {{ $labels.instance }} is {{ $value }}ms over the last 5 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

@@ -476,3 +476,34 @@ groups:
         summary: Thanos compact not run (instance {{ $labels.instance }})
         description: "Thanos compaction has not run in 24 hours.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
+- name: ThanosAdditional
+
+  rules:
+
+    - alert: ThanosReceiveLimitsHighMetaMonitoringQueriesFailureRate
+      expr: '(sum by (job) (increase(thanos_receive_metamonitoring_failed_queries_total[5m])) / 20) * 100 > 20'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Thanos Receive Limits High Meta Monitoring Queries Failure Rate (instance {{ $labels.instance }})"
+        description: "Thanos Receive {{$labels.job}} is failing to execute {{ $value | humanize }}% of its meta-monitoring queries.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: ThanosReceiveTenantLimitedByHeadSeries
+      expr: 'sum by (job, tenant) (increase(thanos_receive_head_series_limited_requests_total[5m])) > 0'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Thanos Receive Tenant Limited By Head Series (instance {{ $labels.instance }})"
+        description: "Thanos Receive {{$labels.job}} is rejecting write requests from tenant {{$labels.tenant}} because it has exceeded its configured head series limit.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # Adjust the job=~".*thanos-bucket-replicate.*" regex to match your Prometheus job naming convention. absent() fires only once every matching replica has disappeared, not for a single instance going down.
+    - alert: ThanosBucketReplicateIsDown
+      expr: 'absent(up{job=~".*thanos-bucket-replicate.*"} == 1)'
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Thanos Bucket Replicate Is Down (instance {{ $labels.instance }})"
+        description: "ThanosBucketReplicate has disappeared. Prometheus target for the component cannot be discovered.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

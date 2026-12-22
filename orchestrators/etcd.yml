@@ -120,3 +120,59 @@ groups:
       annotations:
         summary: Etcd high commit durations (instance {{ $labels.instance }})
         description: "Etcd commit duration increasing, 99th percentile is over 0.25s\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # job=~".*etcd.*" matches the official kube-prometheus-stack Helm chart (kube-etcd job). Adjust it if you deploy otherwise.
+    - alert: EtcdInsufficientMembersForQuorum
+      expr: 'sum(up{job=~".*etcd.*"} == bool 1) without (instance) < ((count(up{job=~".*etcd.*"}) without (instance) + 1) / 2)'
+      for: 3m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Etcd insufficient members for quorum (instance {{ $labels.instance }})"
+        description: "Only {{ $value }} etcd members are reachable, fewer than required for quorum; the cluster will reject writes until quorum is restored.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 1s threshold is a rough default; fsync duration depends on your disk hardware (NVMe vs spinning disk vs network storage) — adjust based on your baseline.
+    - alert: EtcdHighFsyncDurationsCritical
+      expr: 'histogram_quantile(0.99, sum(rate(etcd_disk_wal_fsync_duration_seconds_bucket[5m])) by (instance, le)) > 1'
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Etcd high fsync durations critical (instance {{ $labels.instance }})"
+        description: "Etcd WAL fsync duration is critically high, 99th percentile is over 1s, which can cause request timeouts and trigger leader elections.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: EtcdDatabaseHighFragmentationRatio
+      expr: '(last_over_time(etcd_mvcc_db_total_size_in_use_in_bytes[5m]) / last_over_time(etcd_mvcc_db_total_size_in_bytes[5m])) < 0.5 and etcd_mvcc_db_total_size_in_use_in_bytes > 104857600'
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Etcd database high fragmentation ratio (instance {{ $labels.instance }})"
+        description: "Etcd database in-use size is below 50% of its allocated size ({{ $value | humanizePercentage }}), indicating fragmentation; run 'etcdctl defrag' to reclaim disk space.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: EtcdPeerCommunicationFailures
+      expr: 'sum(rate(etcd_network_peer_sent_failures_total[1m])) by (To) > 0.01'
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Etcd peer communication failures (instance {{ $labels.instance }})"
+        description: "Etcd member is experiencing more than 0.01 failed peer sends per second to peer {{ $labels.To }}, which usually indicates the member is unreachable or network-partitioned.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: EtcdDatabaseQuotaLowSpace
+      expr: '(last_over_time(etcd_mvcc_db_total_size_in_bytes[5m]) / last_over_time(etcd_server_quota_backend_bytes[5m])) * 100 > 95'
+      for: 10m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Etcd database quota low space (instance {{ $labels.instance }})"
+        description: "Etcd database size is above 95% of the configured storage quota ({{ $value }}%); once the quota is reached, etcd stops accepting writes cluster-wide.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: EtcdExcessiveDatabaseGrowth
+      expr: 'predict_linear(etcd_mvcc_db_total_size_in_bytes[4h], 4*60*60) > etcd_server_quota_backend_bytes'
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Etcd excessive database growth (instance {{ $labels.instance }})"
+        description: "Based on the current write rate over the past 4 hours, the etcd database is predicted to exceed the configured storage quota within the next 4 hours.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

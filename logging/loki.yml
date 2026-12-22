@@ -39,3 +39,22 @@ groups:
       annotations:
         summary: Loki request latency (instance {{ $labels.instance }})
         description: "The {{ $labels.job }} {{ $labels.route }} is experiencing {{ printf \"%.2f\" $value }}s 99th percentile latency\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # 3-hour threshold is a rough default; depends on your ingestion volume and configured compaction schedule — adjust based on your workload.
+    - alert: LokiCompactorNotRunningCompaction
+      expr: 'min(time() - ((loki_tsdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds > 0) or (loki_boltdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds > 0))) by (cluster, namespace) > 10800 or max(max_over_time(loki_tsdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds[3h]) or max_over_time(loki_boltdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds[3h])) by (cluster, namespace) == 0'
+      for: 1h
+      labels:
+        severity: critical
+      annotations:
+        summary: "Loki compactor not running compaction (instance {{ $labels.instance }})"
+        description: "The Loki compactor in {{ $labels.namespace }} has not completed a successful compaction in over 3 hours (or never since startup), leaving index growth unbounded and retention unenforced.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: LokiTooManyCompactorsRunning
+      expr: 'sum(loki_boltdb_shipper_compactor_running) by (cluster) > 1'
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Loki too many compactors running (instance {{ $labels.instance }})"
+        description: "More than one Loki compactor is running in cluster {{ $labels.cluster }}; the compactor must run as a singleton, or index compaction and retention can be duplicated or corrupted.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

@@ -106,3 +106,83 @@ groups:
     annotations:
       summary: Elasticsearch no new documents (instance {{ $labels.instance }})
       description: "No new documents for 10 min!\n  VALUE = {{ $value }}\n  LABELS: {{ $labels }}"
+  # 1m delay allows a restart without triggering an alert.
+  # Pinned to the cluster-health collector: optional collectors (ilm, snapshots...) also report 0 when they return no data.
+  - alert: ElasticsearchDown
+    expr: 'elasticsearch_scrape_success{collector="cluster-health"} == 0'
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Elasticsearch down (instance {{ $labels.instance }})"
+      description: "Elasticsearch is unreachable from the exporter on {{ $labels.instance }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # Catches a crash-looping service, which the down rule misses because each successful scrape resets its for: timer.
+  # 4 changes means at least 2 down/up cycles in 10m; one outage followed by a recovery counts only 2.
+  - alert: ElasticsearchFlapping
+    expr: 'changes(elasticsearch_scrape_success{collector="cluster-health"}[10m]) >= 4'
+    for: 0m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Elasticsearch flapping (instance {{ $labels.instance }})"
+      description: "Elasticsearch on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: ElasticsearchHighCpuUsage
+    expr: 'elasticsearch_os_cpu_percent > 90 or elasticsearch_process_cpu_percent > 90'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Elasticsearch High CPU Usage (instance {{ $labels.instance }})"
+      description: "OS or Elasticsearch process CPU usage on node {{ $labels.name }} is above 90% (current value: {{ $value }}%), which can cause thread starvation, GC pressure, and slow queries.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # Threshold of 10ms (0.01s) per indexing operation is a rough default. Adjust based on your document size and cluster performance.
+  - alert: ElasticsearchHighIndexingLatency
+    expr: 'rate(elasticsearch_indices_indexing_index_time_seconds_total[5m]) / rate(elasticsearch_indices_indexing_index_total[5m]) > 0.01 and rate(elasticsearch_indices_indexing_index_total[5m]) > 0'
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Elasticsearch High Indexing Latency (instance {{ $labels.instance }})"
+      description: "The indexing latency on Elasticsearch cluster is higher than the threshold (current value: {{ $value }}s).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # Threshold of 10000 ops/s is a rough default. Adjust based on your cluster capacity and expected workload.
+  - alert: ElasticsearchHighIndexingRate
+    expr: 'sum(rate(elasticsearch_indices_indexing_index_total[1m]))> 10000'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Elasticsearch High Indexing Rate (instance {{ $labels.instance }})"
+      description: "The indexing rate on Elasticsearch cluster is higher than the threshold.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # Threshold of 100 queries/s is very low for most production clusters. Adjust based on your expected query volume.
+  - alert: ElasticsearchHighQueryRate
+    expr: 'sum(rate(elasticsearch_indices_search_query_total[1m])) > 100'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Elasticsearch High Query Rate (instance {{ $labels.instance }})"
+      description: "The query rate on Elasticsearch cluster is higher than the threshold.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  # 1s threshold is a rough default; normal query latency depends on your query complexity and dataset size — adjust based on your baseline.
+  - alert: ElasticsearchHighQueryLatency
+    expr: 'rate(elasticsearch_indices_search_query_time_seconds[1m]) / rate(elasticsearch_indices_search_query_total[1m]) > 1 and rate(elasticsearch_indices_search_query_total[1m]) > 0'
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Elasticsearch High Query Latency (instance {{ $labels.instance }})"
+      description: "The query latency on Elasticsearch cluster is higher than the threshold (current value: {{ $value }}s).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: ElasticsearchHighThreadPoolRejectionRatio
+    expr: '(rate(elasticsearch_thread_pool_rejected_count[5m]) / (rate(elasticsearch_thread_pool_rejected_count[5m]) + rate(elasticsearch_thread_pool_completed_count[5m]))) * 100 > 5 and (rate(elasticsearch_thread_pool_rejected_count[5m]) + rate(elasticsearch_thread_pool_completed_count[5m])) > 0'
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Elasticsearch High Thread Pool Rejection Ratio (instance {{ $labels.instance }})"
+      description: "The thread pool rejection ratio on Elasticsearch node {{ $labels.name }} (pool: {{ $labels.type }}) is above 5% (current value: {{ $value }}%), meaning the node cannot keep up with incoming requests and is dropping them.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+  - alert: ElasticsearchCircuitBreakerTripped
+    expr: 'increase(elasticsearch_breakers_tripped[5m]) > 0'
+    for: 0m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Elasticsearch Circuit Breaker Tripped (instance {{ $labels.instance }})"
+      description: "The {{ $labels.breaker }} circuit breaker on Elasticsearch node {{ $labels.name }} has tripped in the last 5 minutes, meaning the node is rejecting operations to prevent a Java OutOfMemoryError.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

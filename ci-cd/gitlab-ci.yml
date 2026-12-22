@@ -307,7 +307,7 @@ groups:
         description: "GitLab Workhorse on {{ $labels.instance }} p95 request latency is above 10 seconds.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     # Threshold of 100 may need adjustment based on instance size.
-    - alert: GitlabWorkhorseHighIn-flightRequests
+    - alert: GitlabWorkhorseHighInFlightRequests
       expr: 'gitlab_workhorse_http_in_flight_requests > 100'
       for: 5m
       labels:
@@ -315,3 +315,25 @@ groups:
       annotations:
         summary: GitLab Workhorse high in-flight requests (instance {{ $labels.instance }})
         description: "GitLab Workhorse on {{ $labels.instance }} has {{ $value }} in-flight requests.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+- name: GitlabCiAdditional
+
+  rules:
+
+    - alert: GitlabPumaHighThreadPoolUtilization
+      expr: 'puma_active_connections / puma_max_threads * 100 > 90 and puma_max_threads > 0'
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: "GitLab Puma high thread pool utilization (instance {{ $labels.instance }})"
+        description: "GitLab Puma thread pool on {{ $labels.instance }} is {{ $value }}% utilized, indicating sustained saturation before it becomes fully blocked.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: GitlabSidekiqQueueNotDraining
+      expr: 'sum by (name) (sidekiq_queue_size) > 0'
+      for: 30m
+      labels:
+        severity: warning
+      annotations:
+        summary: "GitLab Sidekiq queue not draining (instance {{ $labels.instance }})"
+        description: "GitLab Sidekiq queue {{ $labels.name }} has had a persistent backlog of {{ $value }} jobs for 30 minutes, suggesting a stuck or crashed worker class rather than transient load.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

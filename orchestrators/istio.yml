@@ -95,3 +95,22 @@ groups:
       annotations:
         summary: Istio Pilot Duplicate Entry (instance {{ $labels.instance }})
         description: "Istio pilot duplicate entry error.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    # absent() fires only once every pilot replica has disappeared from service discovery; it will not catch a single replica going down in a multi-replica control plane deployment.
+    - alert: IstioControlPlaneComponentDown
+      expr: 'absent(istio_build{component="pilot"})'
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Istio control plane component down (instance {{ $labels.instance }})"
+        description: "Istio control plane component {{ $labels.component }} has stopped reporting, disrupting service discovery, configuration propagation, and traffic management across the mesh.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: IstioPilotHighPushErrorRate
+      expr: 'sum(rate(pilot_xds_push_errors[1m])) / sum(rate(pilot_xds_pushes[1m])) * 100 > 5 and sum(rate(pilot_xds_pushes[1m])) > 0'
+      for: 1m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Istio Pilot high push error rate (instance {{ $labels.instance }})"
+        description: "Number of Istio Pilot push errors is too high (> 5%). Envoy sidecars might have outdated configuration.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

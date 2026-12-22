@@ -21,3 +21,12 @@ groups:
       annotations:
         summary: Promtail request latency (instance {{ $labels.instance }})
         description: "The {{ $labels.job }} {{ $labels.route }} is experiencing {{ printf \"%.2f\" $value }}s 99th percentile latency.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+    - alert: PromtailFileNotBeingTailed
+      expr: 'promtail_file_bytes_total unless promtail_read_bytes_total'
+      for: 15m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Promtail file not being tailed (instance {{ $labels.instance }})"
+        description: "Promtail matched a log file with its configured glob pattern but is not reading any bytes from it, which may indicate a permissions issue or a file watcher problem (instance {{ $labels.instance }}).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
