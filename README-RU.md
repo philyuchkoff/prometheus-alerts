@@ -1,4 +1,4 @@
-> **788+ production-ready правил алертинга Prometheus для 80+ сервисов — просто copy-paste YAML**
+> **1,398+ production-ready правил алертинга Prometheus для 120+ сервисов — просто copy-paste YAML**
 
 - [English version](README.md)
 
@@ -51,6 +51,7 @@
 - [Meilisearch](databases/meilisearch.yml)
 - [CouchDB](databases/couchdb.yml)
 - [Oracle](databases/oracle.yml)
+- [CloudNativePG](databases/cloudnativepg.yml)
 
 ### Brokers
 
@@ -59,6 +60,7 @@
 - [Kafka](brokers/kafka.yml)
 - [Elasticsearch](brokers/elasticsearch.yml)
 - [NATS](brokers/nats.yml)
+- [Pulsar](brokers/pulsar.yml)
 
 ### Proxies and load balancers
 
@@ -72,6 +74,9 @@
 ### Runtimes
 - [PHP-FPM](runtimes/php-fpm.yml)
 - [JVM](runtimes/jvm.yml)
+- [Golang](runtimes/golang.yml)
+- [Python](runtimes/python.yml)
+- [Ruby](runtimes/ruby.yml)
 - [Sidekiq](runtimes/sidekiq.yml)
 
 ### Data engineering
@@ -94,17 +99,27 @@
 - [FluxCD](orchestrators/fluxcd.yml)
 - [OpenStack](orchestrators/openstack.yml)
 - [OpenEBS](orchestrators/openebs.yml)
+- [Cluster Autoscaler](orchestrators/cluster-autoscaler.yml)
+- [KEDA](orchestrators/keda.yml)
+- [Karpenter](orchestrators/karpenter.yml)
 
 ### CI/CD
 - [Jenkins](ci-cd/jenkins.yml)
 - [GitLab CI](ci-cd/gitlab-ci.yml)
 - [GitLab Runner](ci-cd/gitlab-runner.yml)
 - [GitHub Runner](ci-cd/github-runner.yml)
+- [Spinnaker](ci-cd/spinnaker.yml)
 
 ### Host monitoring
 - [Node Exporter](host/node-exporter.yml)
 - [Windows Exporter](host/windows-exporter.yml)
 - [IPMI](host/ipmi.yml)
+- [Systemd](host/systemd.yml)
+- [Process Exporter](host/process-exporter.yml)
+- [S.M.A.R.T](host/smartctl.yml)
+- [NVIDIA GPU](host/nvidia-gpu.yml)
+- [Netdata](host/netdata.yml)
+- [eBPF](host/ebpf.yml)
 
 ### Virtualization
 - [VMware](virtualization/vmware.yml)
@@ -122,15 +137,33 @@
 - [Juniper](network/juniper.yml)
 - [SpeedTest](network/speedtest.yml)
 - [SSL/TLS](network/ssltls.yml)
+- [Freeswitch](network/freeswitch.yml)
+- [SIP Exporter](network/sip-exporter.yml)
 
 ### Storage
 - [Ceph](storage/ceph.yml)
 - [MinIO](storage/minio.yml)
 - [Longhorn](storage/longhorn.yml)
 - [Rook](storage/rook.yml)
+- [ZFS](storage/zfs.yml)
+- [Velero](storage/velero.yml)
 
 ### Security
 - [Keycloak](security/keycloak.yml)
+- [External Secrets Operator](security/external-secrets.yml)
+- [Kyverno](security/kyverno.yml)
+
+### Cloud providers
+- [AWS CloudWatch](cloud/aws-cloudwatch.yml)
+- [Google Cloud Stackdriver](cloud/gcp-stackdriver.yml)
+- [Azure](cloud/azure.yml)
+- [DigitalOcean](cloud/digitalocean.yml)
+
+### Other
+- [APC UPS](other/apc-ups.yml)
+- [Graph Node](other/graph-node.yml)
+- [LiteLLM](other/litellm.yml)
+- [vLLM](other/vllm.yml)
 
 ## Как подключить
 
@@ -206,6 +239,35 @@ promtool test rules tests/podman-test.yml
 - [Cassandra](databases/cassandra.yml)
 - [ClickHouse](databases/clickhouse.yml)
 - [IPMI](host/ipmi.yml)
+- [Systemd](host/systemd.yml)
+- [Process Exporter](host/process-exporter.yml)
+- [S.M.A.R.T](host/smartctl.yml)
+- [NVIDIA GPU](host/nvidia-gpu.yml)
+- [Netdata](host/netdata.yml)
+- [eBPF](host/ebpf.yml)
+- [CloudNativePG](databases/cloudnativepg.yml)
+- [Pulsar](brokers/pulsar.yml)
+- [Golang](runtimes/golang.yml)
+- [Python](runtimes/python.yml)
+- [Ruby](runtimes/ruby.yml)
+- [Cluster Autoscaler](orchestrators/cluster-autoscaler.yml)
+- [KEDA](orchestrators/keda.yml)
+- [Karpenter](orchestrators/karpenter.yml)
+- [Spinnaker](ci-cd/spinnaker.yml)
+- [Freeswitch](network/freeswitch.yml)
+- [SIP Exporter](network/sip-exporter.yml)
+- [External Secrets Operator](security/external-secrets.yml)
+- [Kyverno](security/kyverno.yml)
+- [ZFS](storage/zfs.yml)
+- [Velero](storage/velero.yml)
+- [AWS CloudWatch](cloud/aws-cloudwatch.yml)
+- [Google Cloud Stackdriver](cloud/gcp-stackdriver.yml)
+- [Azure](cloud/azure.yml)
+- [DigitalOcean](cloud/digitalocean.yml)
+- [APC UPS](other/apc-ups.yml)
+- [Graph Node](other/graph-node.yml)
+- [LiteLLM](other/litellm.yml)
+- [vLLM](other/vllm.yml)
 
 В каждом из этих файлов также есть заголовок с указанием исходного источника.
 
